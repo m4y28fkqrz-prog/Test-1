@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>মাই ট্রেডিং মনিটর</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #2c3e50; margin-bottom: 20px; }
+        .dashboard { display: flex; justify-content: space-between; background: #eef2f3; padding: 20px; border-radius: 8px; margin-bottom: 25px; font-weight: bold; font-size: 18px; text-align: center;}
+        .dashboard div { flex: 1; }
+        .form-group { margin-bottom: 15px; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; }
+        input, select, button { width: 100%; padding: 12px; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 16px; }
+        button { background: #007bff; color: white; cursor: pointer; border: none; font-weight: bold; margin-top: 10px; transition: 0.3s; }
+        button:hover { background: #0056b3; }
+        table { width: 100%; border-collapse: collapse; margin-top: 25px; }
+        th, td { padding: 12px; border: 1px solid #ddd; text-align: center; }
+        th { background: #2c3e50; color: white; }
+        .profit { color: #28a745; font-weight: bold; }
+        .loss { color: #dc3545; font-weight: bold; }
+        .delete-btn { background: #dc3545; color: white; border: none; padding: 8px 12px; cursor: pointer; border-radius: 4px; font-size: 14px; width: auto;}
+        .delete-btn:hover { background: #c82333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📊 ডেইলি ট্রেডিং মনিটর</h2>
+
+    <div class="dashboard">
+        <div>মোট ট্রেড<br><span id="total-trades" style="color: #007bff; font-size: 24px;">0</span></div>
+        <div>উইনিং রেট<br><span id="win-rate" style="color: #17a2b8; font-size: 24px;">0</span>%</div>
+        <div>মোট PnL<br>$<span id="total-pnl" style="font-size: 24px;">0</span></div>
+    </div>
+
+    <form id="trade-form">
+        <div class="form-group">
+            <label>তারিখ:</label>
+            <input type="date" id="date" required>
+        </div>
+        <div class="form-group">
+            <label>অ্যাসেট / পেয়ার (যেমন: Gold, EURUSD):</label>
+            <input type="text" id="asset" placeholder="কিসে ট্রেড করেছেন?" required>
+        </div>
+        <div class="form-group">
+            <label>লাভ / লস (ডলারে):</label>
+            <input type="number" id="pnl" step="0.01" placeholder="লাভ হলে শুধু সংখ্যা (যেমন: 15.5), লস হলে আগে - দিন (যেমন: -5)" required>
+        </div>
+        <button type="submit">ট্রেড নোট করুন</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>তারিখ</th>
+                <th>অ্যাসেট</th>
+                <th>PnL ($)</th>
+                <th>অ্যাকশন</th>
+            </tr>
+        </thead>
+        <tbody id="trade-list"></tbody>
+    </table>
+</div>
+
+<script>
+    // LocalStorage থেকে আগের ডেটা তুলে আনা
+    let trades = JSON.parse(localStorage.getItem('my_trades')) || [];
+
+    // আজকের তারিখ ডিফল্ট সেট করা
+    document.getElementById('date').valueAsDate = new Date();
+
+    function updateDashboard() {
+        let totalTrades = trades.length;
+        let winningTrades = trades.filter(t => parseFloat(t.pnl) > 0).length;
+        let totalPnl = trades.reduce((sum, t) => sum + parseFloat(t.pnl), 0).toFixed(2);
+        
+        let winRate = totalTrades === 0 ? 0 : ((winningTrades / totalTrades) * 100).toFixed(2);
+
+        document.getElementById('total-trades').innerText = totalTrades;
+        document.getElementById('win-rate').innerText = winRate;
+        document.getElementById('total-pnl').innerText = totalPnl;
+        document.getElementById('total-pnl').className = totalPnl >= 0 ? 'profit' : 'loss';
+    }
+
+    function displayTrades() {
+        let tradeList = document.getElementById('trade-list');
+        tradeList.innerHTML = '';
+        
+        // নতুন ট্রেডগুলো আগে দেখানোর জন্য reverse করা হলো
+        [...trades].reverse().forEach((trade, reversedIndex) => {
+            let originalIndex = trades.length - 1 - reversedIndex;
+            let pnlValue = parseFloat(trade.pnl);
+            let row = `<tr>
+                <td>${trade.date}</td>
+                <td><strong>${trade.asset}</strong></td>
+                <td class="${pnlValue >= 0 ? 'profit' : 'loss'}">$${pnlValue.toFixed(2)}</td>
+                <td><button class="delete-btn" onclick="deleteTrade(${originalIndex})">ডিলিট</button></td>
+            </tr>`;
+            tradeList.innerHTML += row;
+        });
+        updateDashboard();
+    }
+
+    document.getElementById('trade-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        let date = document.getElementById('date').value;
+        let asset = document.getElementById('asset').value;
+        let pnl = document.getElementById('pnl').value;
+
+        // ডেটা অ্যারেতে পুশ করা
+        trades.push({ date, asset, pnl });
+        
+        // লোকাল স্টোরেজে সেভ করা
+        localStorage.setItem('my_trades', JSON.stringify(trades));
+        
+        // ফর্ম ক্লিয়ার করা (তারিখ বাদে)
+        document.getElementById('asset').value = '';
+        document.getElementById('pnl').value = '';
+        
+        displayTrades();
+    });
+
+    function deleteTrade(index) {
+        if(confirm("আপনি কি সত্যিই এই রেকর্ডটি মুছে ফেলতে চান?")) {
+            trades.splice(index, 1);
+            localStorage.setItem('my_trades', JSON.stringify(trades));
+            displayTrades();
+        }
+    }
+
+    // প্রথমবার পেজ লোড হলে ডেটা দেখানো
+    displayTrades();
+</script>
+</body>
+</html>
